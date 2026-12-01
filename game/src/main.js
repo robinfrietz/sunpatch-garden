@@ -36,6 +36,7 @@ if (shot) {
     selected: { col: 0, row: 0 },
     mouse: { x: 640, y: 400, inside: false },
     particles: [],
+    floaters: [],
     pouringUntil: 0,
   };
 }
@@ -76,6 +77,17 @@ function updateParticles(dt) {
   });
 }
 
+// Rising reward label ("+3 Carrot", "+120 coins") rendered by render.js.
+function pushFloater(x, y, text, color) {
+  if (!ui.floaters) ui.floaters = [];
+  ui.floaters.push({ x, y, text, color, born: performance.now(), life: 1500 });
+}
+
+function updateFloaters(now) {
+  if (!ui.floaters) return;
+  ui.floaters = ui.floaters.filter((f) => now - f.born < f.life);
+}
+
 function modalOpen() {
   return Boolean(world.gameOver || world.seasonSummary || world.daySummary);
 }
@@ -87,7 +99,7 @@ function applyToolToPlot(col, row) {
   if (ui.tool === 'water') {
     waterPlot(world, plot);
     ui.pouringUntil = performance.now() + 450;
-    burst('water', center.x + 18, center.y - 30, 14, 46);
+    burst('water', center.x + 18, center.y - 30, 18, 46);
     soundWater();
   } else if (ui.tool === 'seed') {
     if (sowSeed(world, plot, ui.seedCrop)) {
@@ -98,6 +110,8 @@ function applyToolToPlot(col, row) {
     const result = harvestPlot(world, plot);
     if (result) {
       burst('spark', center.x, center.y - 16, 12, 44);
+      burst('sparkle', center.x, center.y - 20, 6, 52);
+      pushFloater(center.x, center.y - 34, '+' + result.amount + ' ' + result.crop.name, '#2e7d32');
       soundHarvest();
     } else soundError();
   } else if (ui.tool === 'feed') {
@@ -168,8 +182,10 @@ const actions = {
         if (buyCompost(world)) soundCoin();
         else soundError();
       } else if (id === 'sell') {
-        if (sellAllHarvest(world) > 0) {
+        const gained = sellAllHarvest(world);
+        if (gained > 0) {
           burst('coin', 950, 640, 10, 60);
+          pushFloater(990, 252, '+' + gained + ' coins', '#b8860b');
           soundCoin();
         } else soundError();
       } else if (id === 'sleep') {
@@ -199,8 +215,10 @@ const actions = {
     else soundError();
   },
   onSell() {
-    if (sellAllHarvest(world) > 0) {
+    const gained = sellAllHarvest(world);
+    if (gained > 0) {
       burst('coin', 950, 640, 10, 60);
+      pushFloater(990, 252, '+' + gained + ' coins', '#b8860b');
       soundCoin();
     } else soundError();
   },
@@ -225,6 +243,7 @@ function frame(now) {
   const dt = Math.min(100, now - lastTime);
   lastTime = now;
   updateParticles(dt);
+  updateFloaters(now);
   buttons = render(ctx, world, ui, now);
   requestAnimationFrame(frame);
 }

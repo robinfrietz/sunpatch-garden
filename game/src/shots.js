@@ -27,6 +27,7 @@ export function shotState(name, seed) {
     selected: null,
     mouse: { x: 640, y: 400, inside: false },
     particles: [],
+    floaters: [],
     pouringUntil: 0,
   };
 

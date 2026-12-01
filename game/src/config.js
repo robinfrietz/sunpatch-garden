@@ -52,6 +52,15 @@ export const MAX_LEVEL = 5;
 // and a bonus for selling.
 export const LEVEL_XP = [0, 0, 40, 110, 220, 380];
 
+// Season economy: favourite-season crops sell for SEASON_SELL_BONUS times
+// the base price and grow SEASON_GROWTH_BONUS times as fast. The sell bonus
+// is meant to be felt (+30%) while the growth bonus stays gentle (+35%) so
+// level progression is not skipped; each level above 1 adds a small
+// permanent sell bonus on top.
+export const SEASON_SELL_BONUS = 1.30;
+export const SEASON_GROWTH_BONUS = 1.35;
+export const LEVEL_SELL_BONUS_PER_LEVEL = 0.04;
+
 export const COLORS = {
   ink: '#2b2417',
   panel: '#fdf6e0',

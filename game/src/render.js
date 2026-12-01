@@ -7,7 +7,7 @@
 import { CROPS, STAGE_NAMES, stageOf } from './crops.js';
 import {
   COLORS, COMPOST_PRICE, DAYS_PER_SEASON, GARDEN_X, GARDEN_Y, GRID_COLS, GRID_ROWS,
-  PLOT_GAP_X, PLOT_GAP_Y, PLOT_H, PLOT_W, SEASONS, SIDEBAR_W, SIDEBAR_X, TOOLS, VIEW_H, VIEW_W,
+  PLOT_GAP_X, PLOT_GAP_Y, PLOT_H, PLOT_W, SEASON_SELL_BONUS, SEASONS, SIDEBAR_W, SIDEBAR_X, TOOLS, VIEW_H, VIEW_W,
 } from './config.js';
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -40,7 +40,7 @@ function drawPanel(ctx, x, y, w, h, title) {
   ctx.stroke();
   if (title) {
     ctx.fillStyle = COLORS.ink;
-    ctx.font = 'bold 15px "Segoe UI", system-ui, sans-serif';
+    ctx.font = 'bold 16px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(title, x + 14, y + 24);
   }
@@ -138,6 +138,20 @@ function leaf(ctx, x, y, len, angle, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.ellipse(len / 2, 0, len / 2, len / 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Four-point twinkle star used for ready-plant sparkles and harvest bursts.
+function drawSparkle(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
   ctx.fill();
   ctx.restore();
 }
@@ -253,6 +267,16 @@ function drawPlant(ctx, plot, crop, stage, cx, baseY, t) {
     ctx.font = 'bold 13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('!', bx, by + 1);
+    // Twinkling sparkles orbit the ripe plant so "ready" reads at a glance.
+    // Positions derive from t and the plot's fixed sway seed only, so the
+    // underlying shot state is unchanged.
+    for (let i = 0; i < 3; i++) {
+      const phase = t * 0.0022 + plot.sway + i * 2.1;
+      const sx = cx + Math.cos(phase) * 30;
+      const sy = baseY - 34 + Math.sin(phase * 1.3) * 12;
+      const sr = 4 + 2.5 * (0.5 + 0.5 * Math.sin(t * 0.008 + i * 1.7 + plot.sway));
+      drawSparkle(ctx, sx, sy, sr, '#ffe066');
+    }
   }
   if (plot.wilted) {
     ctx.fillStyle = '#8a5a2a';
@@ -318,7 +342,7 @@ function drawPlot(ctx, world, plot, col, row, ui, t) {
 
 // ---- Watering can cursor + particles ----------------------------------------
 
-export function drawWateringCan(ctx, x, y, pouring) {
+export function drawWateringCan(ctx, x, y, pouring, t) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(pouring ? -0.5 : -0.15);
@@ -336,6 +360,21 @@ export function drawWateringCan(ctx, x, y, pouring) {
   ctx.strokeStyle = '#2f7fb3'; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.arc(-18, -2, 9, Math.PI * 0.4, Math.PI * 1.5); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-14, -14); ctx.quadraticCurveTo(2, -26, 16, -14); ctx.stroke();
+  // While pouring, a clear arc of droplets streams from the spout tip.
+  if (pouring) {
+    for (let i = 0; i < 6; i++) {
+      const p = ((t * 0.0016 + i * 0.17) % 1 + 1) % 1;
+      const dx = 37 + p * 28;
+      const dy = 10 + p * p * 36;
+      ctx.save();
+      ctx.globalAlpha = 0.95 - p * 0.45;
+      ctx.fillStyle = '#57b6e8';
+      ctx.beginPath(); ctx.ellipse(dx, dy, 2.6, 4.4, 0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.beginPath(); ctx.ellipse(dx - 0.8, dy - 1.4, 0.9, 1.6, 0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
   ctx.restore();
 }
 
@@ -346,13 +385,18 @@ function drawParticles(ctx, particles) {
     ctx.globalAlpha = alpha;
     if (p.type === 'water') {
       ctx.fillStyle = '#57b6e8';
-      ctx.beginPath(); ctx.ellipse(p.x, p.y, 2.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 2.8, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.ellipse(p.x - 0.8, p.y - 1.4, 0.9, 1.6, 0, 0, Math.PI * 2); ctx.fill();
     } else if (p.type === 'spark') {
-      ctx.fillStyle = '#ffd94d';
-      ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+      drawSparkle(ctx, p.x, p.y, 5, '#ffd94d');
+    } else if (p.type === 'sparkle') {
+      drawSparkle(ctx, p.x, p.y, 6.5, '#ffe066');
     } else if (p.type === 'coin') {
       ctx.fillStyle = '#f5c542';
       ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.arc(p.x - 2, p.y - 2, 1.8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#7a5200';
       ctx.font = 'bold 8px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -365,6 +409,27 @@ function drawParticles(ctx, particles) {
   }
 }
 
+// Rising "+N" reward labels spawned by harvest and sell actions. Each
+// floater is {x, y, text, color, born, life} in performance.now() time.
+function drawFloaters(ctx, floaters, t) {
+  if (!floaters) return;
+  for (const f of floaters) {
+    const p = (t - f.born) / f.life;
+    if (p < 0 || p >= 1) continue;
+    const y = f.y - p * 48;
+    ctx.save();
+    ctx.globalAlpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+    ctx.font = 'bold 17px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(253,246,224,0.95)';
+    ctx.strokeText(f.text, f.x, y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, y);
+    ctx.restore();
+  }
+}
+
 // ---- Sidebar -----------------------------------------------------------------
 
 function drawSidebar(ctx, world, ui, buttons) {
@@ -373,7 +438,7 @@ function drawSidebar(ctx, world, ui, buttons) {
 
   drawPanel(ctx, x, y, w, 86, 'Calendar');
   ctx.fillStyle = COLORS.ink;
-  ctx.font = '15px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '16px "Segoe UI", system-ui, sans-serif';
   ctx.textAlign = 'left';
   const season = SEASONS[world.seasonIndex];
   ctx.fillText(season.name + ' — Day ' + world.day + ' / ' + DAYS_PER_SEASON, x + 14, y + 48);
@@ -385,7 +450,7 @@ function drawSidebar(ctx, world, ui, buttons) {
     roundRect(ctx, tx, y + 34, 38, 40, 7); ctx.fill();
     ctx.strokeStyle = COLORS.panelEdge; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = COLORS.ink;
-    ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+    ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(s.name.slice(0, 3), tx + 19, y + 58);
   });
@@ -403,7 +468,7 @@ function drawSidebar(ctx, world, ui, buttons) {
   ctx.font = 'bold 17px "Segoe UI", system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(world.coins + ' coins', x + 44, y + 50);
-  ctx.font = '14px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '15px "Segoe UI", system-ui, sans-serif';
   ctx.fillText('Level ' + world.level + ' · ' + world.xp + ' XP', x + 196, y + 50);
   y += 74;
 
@@ -421,16 +486,24 @@ function drawSidebar(ctx, world, ui, buttons) {
     const ry = y + 36 + i * 31;
     const locked = world.level < crop.unlockLevel;
     const fav = crop.favourite === season.id;
+    const effPrice = fav ? Math.round(crop.sellPrice * SEASON_SELL_BONUS) : crop.sellPrice;
     drawButton(ctx, buttons, 'seed:' + crop.id, x + 12, ry, 232, 26,
-      crop.name + (locked ? ' (Lv' + crop.unlockLevel + ')' : '') + '  x' + (world.seeds[crop.id] || 0) + (fav ? '  ★ season' : ''),
+      crop.name + (locked ? ' (Lv' + crop.unlockLevel + ')' : '') + '  x' + (world.seeds[crop.id] || 0) + (fav ? '  ★+' + Math.round((SEASON_SELL_BONUS - 1) * 100) + '%' : ''),
       { active: ui.seedCrop === crop.id && ui.tool === 'seed', disabled: locked, fontSize: 12 });
+    if (fav && !locked) {
+      // Green season dot: this crop is in its favourite season right now.
+      ctx.fillStyle = '#2e7d32';
+      ctx.beginPath(); ctx.arc(x + 24, ry + 13, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c8e6c9';
+      ctx.beginPath(); ctx.arc(x + 22.5, ry + 11.5, 1.8, 0, Math.PI * 2); ctx.fill();
+    }
     drawButton(ctx, buttons, 'buy:' + crop.id, x + 252, ry, 52, 26, '+ ' + crop.seedPrice + 'c', {
       disabled: locked || world.coins < crop.seedPrice, fontSize: 12,
     });
-    ctx.fillStyle = '#6b5a33';
-    ctx.font = '11px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = fav ? '#2e7d32' : '#5a4a28';
+    ctx.font = 'bold 12px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('sell ' + crop.sellPrice + 'c', x + 312, ry + 17);
+    ctx.fillText('sell ' + effPrice + 'c' + (fav ? ' ★' : ''), x + 312, ry + 17);
   });
   y += 206;
 
@@ -440,7 +513,7 @@ function drawSidebar(ctx, world, ui, buttons) {
     const n = world.harvest[crop.id] || 0;
     if (n <= 0) return;
     ctx.fillStyle = COLORS.ink;
-    ctx.font = '12px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '13px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(crop.name + ' x' + n, x + 14 + (line % 3) * 118, y + 48 + Math.floor(line / 3) * 18);
     line++;
@@ -468,7 +541,7 @@ function drawMessageBar(ctx, world, ui) {
   const x = 36, y = 612, w = 800, h = 78;
   drawPanel(ctx, x, y, w, h, null);
   ctx.fillStyle = COLORS.ink;
-  ctx.font = '15px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '16px "Segoe UI", system-ui, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(world.message, x + 14, y + 28);
   ctx.font = '13px "Segoe UI", system-ui, sans-serif';
@@ -530,7 +603,7 @@ function drawModals(ctx, world, buttons) {
       'Harvested this season: ' + s.harvested + ' items',
       'Earned this season: ' + s.earned + ' coins',
       'Purse: ' + s.coins + ' coins · Level ' + s.level,
-      'Next season bonus crops fetch +25% when sold in season.',
+      'Next season bonus crops fetch +' + Math.round((SEASON_SELL_BONUS - 1) * 100) + '% when sold in season.',
     ], 'dismiss', 'Continue');
     return true;
   }
@@ -561,11 +634,12 @@ export function render(ctx, world, ui, t) {
   drawSidebar(ctx, world, ui, buttons);
   drawMessageBar(ctx, world, ui);
   drawParticles(ctx, ui.particles);
+  drawFloaters(ctx, ui.floaters, t);
   const modalOpen = drawModals(ctx, world, buttons);
   // Cursor tool icon (hidden while a modal is open).
   if (!modalOpen && ui.mouse.inside) {
     if (ui.tool === 'water') {
-      drawWateringCan(ctx, ui.mouse.x, ui.mouse.y, ui.pouringUntil > t);
+      drawWateringCan(ctx, ui.mouse.x, ui.mouse.y, ui.pouringUntil > t, t);
     } else {
       ctx.save();
       ctx.fillStyle = 'rgba(253,246,224,0.92)';

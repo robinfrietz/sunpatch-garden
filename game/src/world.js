@@ -3,7 +3,7 @@
 // the end-of-day / end-of-season flow. Pure logic, no drawing, no DOM.
 
 import { CROPS, cropById, stageOf } from './crops.js';
-import { DAYS_PER_SEASON, GRID_COLS, GRID_ROWS, LEVEL_XP, MAX_LEVEL, SEASONS, START_COINS, WEATHERS, COMPOST_PRICE } from './config.js';
+import { DAYS_PER_SEASON, GRID_COLS, GRID_ROWS, LEVEL_SELL_BONUS_PER_LEVEL, LEVEL_XP, MAX_LEVEL, SEASON_GROWTH_BONUS, SEASON_SELL_BONUS, SEASONS, START_COINS, WEATHERS, COMPOST_PRICE } from './config.js';
 
 // Deterministic RNG (mulberry32) so screenshot states and replays are stable.
 export function makeRng(seed) {
@@ -210,7 +210,7 @@ export function buyCompost(world) {
   return true;
 }
 
-// Sell every harvested item. In-season crops fetch a 25% bonus; level adds
+// Sell every harvested item. In-season crops fetch a 30% bonus; level adds
 // a small permanent bonus. Returns coins gained.
 export function sellAllHarvest(world) {
   let total = 0;
@@ -220,8 +220,8 @@ export function sellAllHarvest(world) {
     const n = world.harvest[crop.id] || 0;
     if (n <= 0) continue;
     let price = crop.sellPrice;
-    if (crop.favourite === seasonId) price = Math.round(price * 1.25);
-    price = Math.round(price * (1 + (world.level - 1) * 0.05));
+    if (crop.favourite === seasonId) price = Math.round(price * SEASON_SELL_BONUS);
+    price = Math.round(price * (1 + (world.level - 1) * LEVEL_SELL_BONUS_PER_LEVEL));
     total += price * n;
     items += n;
     world.harvest[crop.id] = 0;
@@ -254,7 +254,7 @@ export function endDay(world) {
     const before = stageOf(crop, plot.growth);
     if (plot.moisture >= crop.thirst * 0.55) {
       let gain = 1 * weather.growth;
-      if (crop.favourite === seasonId) gain *= 1.5;
+      if (crop.favourite === seasonId) gain *= SEASON_GROWTH_BONUS;
       gain *= 0.6 + plot.fertility * 0.7;
       plot.growth += gain;
       plot.dryDays = 0;
