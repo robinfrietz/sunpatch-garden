@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunpatch Garden</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #1d2b1a;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #f3ecd9;
+    overflow: hidden;
+  }
+  #app {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100vh; gap: 6px;
+  }
+  #stage {
+    position: relative;
+    width: min(1280px, 100vw);
+    aspect-ratio: 1280 / 800;
+    max-height: calc(100vh - 34px);
+  }
+  canvas {
+    display: block; width: 100%; height: 100%;
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.55);
+    cursor: none;
+    background: #7fae56;
+  }
+  #hint {
+    font-size: 13px; color: #cfd8b8; letter-spacing: .02em;
+    user-select: none; text-align: center; padding: 0 10px;
+  }
+  #hint b { color: #ffe9a8; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage"><canvas id="game" width="1280" height="800"></canvas></div>
+  <div id="hint"><b>Sunpatch Garden</b> — click a plot to use the active tool · keys <b>1-5</b> pick tool/seed · <b>Space</b> water or harvest · <b>N</b> next day · <b>B</b> buy seed · <b>V</b> sell harvest</div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
